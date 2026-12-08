@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>資料結構 #03：堆積（Heap）</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+
+    :root {
+      --bg-paper: #FFF9EB;
+      --bg-card: #FFFDF7;
+      --text-main: #594D43;
+      --text-sub: #8C7D70;
+      --line-taupe: #6E6155;
+      --border-soft: #E6DAC6;
+
+      /* Pastel Theme Palette */
+      --yellow-main: #FCD34D;
+      --yellow-soft: #FFF7D6;
+      --blue-main: #7EAEE6;
+      --blue-soft: #DCF0FA;
+      --coral-main: #F28B82;
+      --coral-soft: #FCE4E4;
+      --green-main: #8CC665;
+      --green-soft: #E6F4DF;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    body {
+      background-color: #EFE8D8;
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 24px 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      width: 794px;
+      height: 1123px;
+      background-color: var(--bg-paper);
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(140, 198, 101, 0.22) 0%, transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(252, 211, 77, 0.16) 0%, transparent 38%),
+        radial-gradient(circle at 16% 88%, rgba(126, 174, 230, 0.16) 0%, transparent 44%),
+        radial-gradient(circle at 85% 86%, rgba(242, 139, 130, 0.14) 0%, transparent 40%),
+        linear-gradient(180deg, #FFFDF7 0%, #FFF9EB 55%, #FFF6E0 100%);
+      padding: 32px 38px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 12px 36px rgba(89, 77, 67, 0.12);
+    }
+
+    .page::before {
+      content: "";
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      border: 2px dashed rgba(110, 97, 85, 0.18);
+      border-radius: 22px;
+      pointer-events: none;
+    }
+
+    .paper-grain {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.055;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+      z-index: 10;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', 'Consolas', monospace;
+    }
+
+    /* 1. Header */
+    .header {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .series-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(180deg, #F9FDF6 0%, #DFF1D3 100%);
+      border: 2px solid rgba(110, 97, 85, 0.65);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 4px 14px;
+      border-radius: 999px;
+    }
+
+    .series-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--green-main);
+      border: 1.5px solid var(--line-taupe);
+    }
+
+    .tag-pq {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-soft);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .title {
+      font-size: 27px;
+      font-weight: 900;
+      line-height: 1.25;
+      color: var(--text-main);
+      letter-spacing: -0.01em;
+    }
+
+    .title span.accent {
+      background: linear-gradient(transparent 62%, #BBE09F 62%);
+      padding: 0 3px;
+    }
+
+    .card, .definition-box, .app-item, .footer-box, .illu-placeholder {
+      position: relative;
+    }
+
+    .definition-box {
+      background-color: #F6FBF3;
+      border-radius: 16px;
+      padding: 11px 16px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .definition-box::before {
+      content: "";
+      position: absolute;
+      inset: -14px;
+      background: linear-gradient(180deg, #FAFFF7 0%, #DCF0D0 70%, #C6E5B3 100%);
+      filter: url(#watercolor-wash);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .definition-box > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .def-badge {
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #B5DE98 0%, #8CC665 100%);
+      border: 1.8px solid rgba(110, 97, 85, 0.65);
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 10px;
+    }
+
+    /* Section Label */
+    .section-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+
+    .section-label .num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 8px;
+      background-color: #C3E3AC;
+      border: 1.8px solid var(--line-taupe);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .card {
+      background: linear-gradient(180deg, #FFFFFF 0%, #FFFBF2 100%);
+      border-radius: 18px;
+      padding: 12px 16px;
+    }
+
+    .card::after,
+    .definition-box::after,
+    .app-item::after,
+    .footer-box::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 2px solid rgba(110, 97, 85, 0.52);
+      border-radius: inherit;
+      filter: url(#pencil-edge);
+      pointer-events: none;
+    }
+
+    /* 2. Metaphor Row */
+    .metaphor-row {
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .metaphor-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .metaphor-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .pill-mini {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 8px;
+      border-radius: 999px;
+      border: 1.5px solid var(--line-taupe);
+      margin-top: 1px;
+    }
+
+    .pill-ins { background-color: var(--green-soft); }
+    .pill-ext { background-color: var(--coral-soft); }
+    .pill-peek { background-color: var(--yellow-soft); }
+
+    .metaphor-note {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1.5px dashed var(--border-soft);
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    /* PNG Illustration Placeholder (HTML stage: NO illustrations) */
+    .illu-placeholder {
+      background-color: var(--bg-card);
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 14px;
+      color: var(--text-sub);
+      gap: 6px;
+    }
+
+    .illu-placeholder::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 2px dashed rgba(175, 158, 136, 0.65);
+      border-radius: inherit;
+      filter: url(#pencil-edge);
+      pointer-events: none;
+    }
+
+    .illu-placeholder .ph-tag {
+      font-size: 11px;
+      font-weight: 700;
+      background-color: var(--green-soft);
+      border: 1.5px solid #B7D4A6;
+      color: var(--text-sub);
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+
+    .illu-placeholder p {
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    /* 3. Core Ops + Trace SVG */
+    .core-row {
+      display: grid;
+      grid-template-columns: 1fr 1.18fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    table.ops-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 2px;
+    }
+
+    .ops-table th {
+      text-align: left;
+      font-size: 11.5px;
+      color: var(--text-sub);
+      border-bottom: 2px solid var(--border-soft);
+      padding: 4px 6px 6px;
+      font-weight: 700;
+    }
+
+    .ops-table td {
+      padding: 6.5px 6px;
+      border-bottom: 1px dashed var(--border-soft);
+      vertical-align: middle;
+    }
+
+    .ops-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .code-chip {
+      display: inline-block;
+      background-color: var(--green-soft);
+      border: 1.5px solid var(--border-soft);
+      border-radius: 7px;
+      padding: 1px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .o-badge {
+      display: inline-block;
+      white-space: nowrap;
+      background-color: var(--yellow-soft);
+      border: 1.5px solid var(--line-taupe);
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .edge-box {
+      position: relative;
+      margin-top: 8px;
+      background-color: #FFF7F7;
+      border: 1.5px solid rgba(110, 97, 85, 0.4);
+      border-radius: 12px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      overflow: hidden;
+    }
+
+    .edge-box::before {
+      content: "";
+      position: absolute;
+      inset: -12px;
+      background: linear-gradient(180deg, #FFFDF9 0%, #FAD6D6 75%, #F7C2C2 100%);
+      filter: url(#watercolor-wash);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .edge-box > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .trace-svg-wrap {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .trace-caption {
+      font-size: 11.5px;
+      color: var(--text-sub);
+      margin-top: 4px;
+      text-align: center;
+    }
+
+    /* 4. Real-World Applications (2x2) */
+    .apps-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .app-item {
+      background: linear-gradient(180deg, #FFFFFF 0%, #FFF9EE 100%);
+      border-radius: 14px;
+      padding: 10px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .app-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .app-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1.5px solid var(--line-taupe);
+      flex-shrink: 0;
+    }
+
+    .app-desc {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-sub);
+    }
+
+    /* 5. Footer: Summary & Next Up */
+    .footer-box {
+      margin-top: auto;
+      background-color: #F6FBF3;
+      border-radius: 16px;
+      padding: 11px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .footer-box::before {
+      content: "";
+      position: absolute;
+      inset: -14px;
+      background: linear-gradient(180deg, #FAFFF7 0%, #FCE4E4 70%, #F7CBC7 100%);
+      filter: url(#watercolor-wash);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .footer-box > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .footer-misconception {
+      font-size: 12px;
+      line-height: 1.45;
+      flex: 1.25;
+    }
+
+    .footer-next {
+      flex: 1;
+      background-color: var(--bg-card);
+      border: 1.8px solid var(--line-taupe);
+      border-radius: 12px;
+      padding: 7px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .next-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-sub);
+      letter-spacing: 0.05em;
+    }
+
+    .next-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .next-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      background-color: var(--green-soft);
+      border: 1.5px solid var(--line-taupe);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    @media print {
+      body {
+        background: none;
+        padding: 0;
+      }
+      .page {
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute;" aria-hidden="true">
+    <defs>
+      <filter id="pencil-edge" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.0" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+        <feGaussianBlur in="displaced" stdDeviation="0.45" />
+      </filter>
+      <filter id="paper-noise" x="0%" y="0%" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" />
+        <feColorMatrix type="saturate" values="0" />
+      </filter>
+      <filter id="watercolor-wash" x="-15%" y="-15%" width="130%" height="130%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.065" numOctaves="3" seed="11" result="clouds" />
+        <feDisplacementMap in="SourceGraphic" in2="clouds" scale="14" xChannelSelector="R" yChannelSelector="G" result="dappled" />
+        <feGaussianBlur in="dappled" stdDeviation="2.6" />
+      </filter>
+      <filter id="watercolor-wash-sm" x="-15%" y="-15%" width="130%" height="130%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="3" seed="17" result="clouds" />
+        <feDisplacementMap in="SourceGraphic" in2="clouds" scale="7" xChannelSelector="R" yChannelSelector="G" result="dappled" />
+        <feGaussianBlur in="dappled" stdDeviation="1.6" />
+      </filter>
+    </defs>
+  </svg>
+
+  <main class="page">
+    <svg class="paper-grain" aria-hidden="true">
+      <rect width="100%" height="100%" filter="url(#paper-noise)" />
+    </svg>
+
+    <!-- 1. Header -->
+    <header class="header">
+      <div class="header-top">
+        <div class="series-pill">
+          <span class="series-dot"></span>
+          <span>DATA STRUCTURES · #03</span>
+        </div>
+        <div class="tag-pq mono">Max-Heap · Priority Queue</div>
+      </div>
+
+      <h1 class="title">
+        <span class="accent">堆積（Heap）</span>：急診室 VIP 優先佇列的樹狀魔法
+      </h1>
+
+      <div class="definition-box">
+        <span class="def-badge">一句話定義</span>
+        <span>堆積是滿足「父節點大於（或小於）子節點」的<strong>完全二元樹</strong>，能快速取出最高優先權元素，也是實作<strong>優先佇列</strong>的核心。</span>
+      </div>
+    </header>
+
+    <!-- 2. 生活化比喻 + PNG 配圖預留區 -->
+    <section class="metaphor-row">
+      <div class="card">
+        <div class="section-label">
+          <span class="num">1</span>
+          <span>生活化比喻：急診室的檢傷分類</span>
+        </div>
+        <ul class="metaphor-list">
+          <li>
+            <span class="pill-mini pill-ins mono">Insert</span>
+            <span>新病患先排到末端，若傷勢更危急就一路往前<strong>上浮（Heapify Up）</strong>。</span>
+          </li>
+          <li>
+            <span class="pill-mini pill-ext mono">Extract</span>
+            <span>永遠優先叫<strong>樹頂（Root）</strong>最危急者看診，再由末位遞補下沉重整。</span>
+          </li>
+          <li>
+            <span class="pill-mini pill-peek mono">Peek</span>
+            <span>不用全部重新排隊，一眼就能看見目前誰最緊急。</span>
+          </li>
+        </ul>
+        <p class="metaphor-note">
+          隨時讓最高優先權站在最頂端，這就是 <strong>Max-Heap（最大堆積）</strong> 的核心規則。
+        </p>
+      </div>
+
+      <div class="illu-placeholder" aria-label="PNG 階段配圖預留區">
+        <span class="ph-tag">HTML 階段無插圖</span>
+        <p><strong>PNG 階段配圖預留區</strong><br />急診醫護站門前依緊急程度排隊：<br />冰敷大OK繃綠鳥 → 輕傷藍鳥 → 健檢黃鳥</p>
+      </div>
+    </section>
+
+    <!-- 3. 核心運作表格 + Trace 幾何 SVG 流程圖 -->
+    <section class="core-row">
+      <div class="card">
+        <div class="section-label">
+          <span class="num">2</span>
+          <span>核心運作與複雜度</span>
+        </div>
+        <table class="ops-table">
+          <thead>
+            <tr>
+              <th>操作</th>
+              <th>說明</th>
+              <th style="text-align:center;">時間</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="code-chip mono">Insert(x)</span></td>
+              <td>插入末端並上浮調整</td>
+              <td style="text-align:center;"><span class="o-badge mono">O(log n)</span></td>
+            </tr>
+            <tr>
+              <td><span class="code-chip mono">Extract()</span></td>
+              <td>取出樹頂極值並下沉</td>
+              <td style="text-align:center;"><span class="o-badge mono">O(log n)</span></td>
+            </tr>
+            <tr>
+              <td><span class="code-chip mono">Peek()</span></td>
+              <td>查看樹頂極值但不移除</td>
+              <td style="text-align:center;"><span class="o-badge mono">O(1)</span></td>
+            </tr>
+            <tr>
+              <td><span class="code-chip mono">BuildHeap()</span></td>
+              <td>將陣列就地建構成堆積</td>
+              <td style="text-align:center;"><span class="o-badge mono">O(n)</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="edge-box">
+          <div>
+            <strong>空間複雜度：</strong><span class="mono">O(n)</span>（直接用陣列儲存完全二元樹）<br />
+            <strong>結構特性：</strong>Max-Heap 父 ≥ 子；Min-Heap 父 ≤ 子。
+          </div>
+        </div>
+      </div>
+
+      <div class="card trace-svg-wrap">
+        <div class="section-label">
+          <span class="num">3</span>
+          <span>操作追蹤範例（Max-Heap 上浮流程）</span>
+        </div>
+
+        <!-- 純幾何／線條 SVG：完全二元樹節點與上浮交換 -->
+        <svg viewBox="0 0 380 198" width="100%" height="198" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Max-Heap Insert 50 Trace 幾何流程圖">
+          <defs>
+            <marker id="arrow-taupe" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 1 2 L 8 5 L 1 8" fill="none" stroke="#6E6155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </marker>
+            <linearGradient id="grad-green" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#F6FCF2"/>
+              <stop offset="100%" stop-color="#C5E6B0"/>
+            </linearGradient>
+            <linearGradient id="grad-yellow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FFFDF7"/>
+              <stop offset="100%" stop-color="#FFEBA0"/>
+            </linearGradient>
+            <linearGradient id="grad-coral" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FFF7F7"/>
+              <stop offset="100%" stop-color="#FAD4D4"/>
+            </linearGradient>
+            <linearGradient id="grad-blue" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#F5FAFE"/>
+              <stop offset="100%" stop-color="#CBE4F9"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Sparkles & dots -->
+          <circle cx="116" cy="40" r="3" fill="#8CC665" opacity="0.6"/>
+          <circle cx="242" cy="46" r="2.5" fill="#F28B82" opacity="0.55"/>
+          <path d="M 244 146 Q 244 152 250 152 Q 244 152 244 158 Q 244 152 238 152 Q 244 152 244 146 Z" fill="#8CC665" opacity="0.7"/>
+
+          <!-- Step 1: Insert(50) at bottom right -->
+          <g transform="translate(6, 10)">
+            <g filter="url(#watercolor-wash-sm)">
+              <rect x="8" y="0" width="84" height="22" rx="11" fill="url(#grad-green)"/>
+              <circle cx="50" cy="60" r="18" fill="url(#grad-yellow)"/>
+              <circle cx="22" cy="120" r="17" fill="url(#grad-blue)"/>
+              <circle cx="78" cy="120" r="17" fill="url(#grad-coral)"/>
+            </g>
+            <g filter="url(#pencil-edge)">
+              <rect x="8" y="0" width="84" height="22" rx="11" fill="none" stroke="#6E6155" stroke-width="2"/>
+              <line x1="40" y1="76" x2="28" y2="104" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="60" y1="76" x2="72" y2="104" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="50" cy="60" r="18" fill="none" stroke="#6E6155" stroke-width="2.5"/>
+              <circle cx="22" cy="120" r="17" fill="none" stroke="#6E6155" stroke-width="2.5"/>
+              <circle cx="78" cy="120" r="17" fill="none" stroke="#6E6155" stroke-width="2.5" stroke-dasharray="4 3"/>
+            </g>
+            <text x="50" y="15" text-anchor="middle" font-size="10.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">Insert(50)</text>
+            <text x="50" y="65" text-anchor="middle" font-size="13" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">30</text>
+            <text x="22" y="125" text-anchor="middle" font-size="12.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">10</text>
+            <text x="78" y="125" text-anchor="middle" font-size="12.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">50</text>
+            <text x="50" y="164" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8C7D70" font-family="JetBrains Mono, monospace">放入末端</text>
+          </g>
+
+          <!-- Transition Arrow 1->2 -->
+          <line filter="url(#pencil-edge)" x1="110" y1="100" x2="128" y2="100" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round" marker-end="url(#arrow-taupe)"/>
+
+          <!-- Step 2: Heapify Up (50 > 30 swap) -->
+          <g transform="translate(132, 10)">
+            <g filter="url(#watercolor-wash-sm)">
+              <rect x="6" y="0" width="90" height="22" rx="11" fill="url(#grad-coral)"/>
+              <circle cx="51" cy="60" r="18" fill="url(#grad-yellow)"/>
+              <circle cx="23" cy="120" r="17" fill="url(#grad-blue)"/>
+              <circle cx="79" cy="120" r="17" fill="url(#grad-coral)"/>
+            </g>
+            <g filter="url(#pencil-edge)">
+              <rect x="6" y="0" width="90" height="22" rx="11" fill="none" stroke="#6E6155" stroke-width="2"/>
+              <line x1="41" y1="76" x2="29" y2="104" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="61" y1="76" x2="73" y2="104" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="51" cy="60" r="18" fill="none" stroke="#6E6155" stroke-width="2.5"/>
+              <circle cx="23" cy="120" r="17" fill="none" stroke="#6E6155" stroke-width="2.5"/>
+              <circle cx="79" cy="120" r="17" fill="none" stroke="#6E6155" stroke-width="2.5"/>
+              <!-- Curved swap arrow on the right -->
+              <path d="M 74 52 Q 96 76 92 98" fill="none" stroke="#6E6155" stroke-width="2" stroke-linecap="round" marker-start="url(#arrow-taupe)" marker-end="url(#arrow-taupe)"/>
+            </g>
+            <text x="51" y="15" text-anchor="middle" font-size="10.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">50 &gt; 30 交換</text>
+            <text x="51" y="65" text-anchor="middle" font-size="13" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">30</text>
+            <text x="23" y="125" text-anchor="middle" font-size="12.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">10</text>
+            <text x="79" y="125" text-anchor="middle" font-size="12.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">50</text>
+            <text x="51" y="164" text-anchor="middle" font-size="10.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">上浮 Heapify</text>
+          </g>
+
+          <!-- Transition Arrow 2->3 -->
+          <line filter="url(#pencil-edge)" x1="238" y1="100" x2="256" y2="100" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round" marker-end="url(#arrow-taupe)"/>
+
+          <!-- Step 3: Done [50, 10, 30] -->
+          <g transform="translate(260, 10)">
+            <g filter="url(#watercolor-wash-sm)">
+              <rect x="8" y="0" width="84" height="22" rx="11" fill="url(#grad-green)"/>
+              <circle cx="50" cy="60" r="18" fill="url(#grad-green)"/>
+              <circle cx="22" cy="120" r="17" fill="url(#grad-blue)"/>
+              <circle cx="78" cy="120" r="17" fill="url(#grad-yellow)"/>
+            </g>
+            <g filter="url(#pencil-edge)">
+              <rect x="8" y="0" width="84" height="22" rx="11" fill="none" stroke="#6E6155" stroke-width="2"/>
+              <line x1="40" y1="76" x2="28" y2="104" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="60" y1="76" x2="72" y2="104" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="50" cy="60" r="18" fill="none" stroke="#6E6155" stroke-width="2.5"/>
+              <circle cx="22" cy="120" r="17" fill="none" stroke="#6E6155" stroke-width="2.5"/>
+              <circle cx="78" cy="120" r="17" fill="none" stroke="#6E6155" stroke-width="2.5"/>
+            </g>
+            <text x="50" y="15" text-anchor="middle" font-size="10.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">Peek() → 50</text>
+            <text x="50" y="65" text-anchor="middle" font-size="13" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">50</text>
+            <text x="22" y="125" text-anchor="middle" font-size="12.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">10</text>
+            <text x="78" y="125" text-anchor="middle" font-size="12.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">30</text>
+            <text x="50" y="164" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8C7D70" font-family="JetBrains Mono, monospace">[50, 10, 30]</text>
+          </g>
+        </svg>
+
+        <p class="trace-caption">
+          樹頂永遠維持最大優先權，底層可直接用陣列 <span class="mono">[50, 10, 30]</span> 儲存。
+        </p>
+      </div>
+    </section>
+
+    <!-- 4. 真實世界的 4 個經典應用 -->
+    <section>
+      <div class="section-label">
+        <span class="num">4</span>
+        <span>真實世界的 4 個經典應用</span>
+      </div>
+      <div class="apps-grid">
+        <div class="app-item">
+          <div class="app-title">
+            <span class="app-dot" style="background-color: var(--green-main);"></span>
+            <span>作業系統 CPU 排程</span>
+          </div>
+          <p class="app-desc">讓高優先權的系統任務先取得運算資源，不被一般背景程式卡住。</p>
+        </div>
+
+        <div class="app-item">
+          <div class="app-title">
+            <span class="app-dot" style="background-color: var(--blue-main);"></span>
+            <span>Dijkstra 最短路徑演算法</span>
+          </div>
+          <p class="app-desc">用 Min-Heap 快速挑出目前距離最近的節點，大幅加速地圖導航算路。</p>
+        </div>
+
+        <div class="app-item">
+          <div class="app-title">
+            <span class="app-dot" style="background-color: var(--coral-main);"></span>
+            <span>Top-K 熱門排行榜</span>
+          </div>
+          <p class="app-desc">維持大小為 K 的堆積，從海量資料中瞬間篩出點閱最高的前 K 名。</p>
+        </div>
+
+        <div class="app-item">
+          <div class="app-title">
+            <span class="app-dot" style="background-color: var(--yellow-main);"></span>
+            <span>堆積排序（Heap Sort）</span>
+          </div>
+          <p class="app-desc">反覆取出樹頂極值，達成 O(n log n) 且只需 O(1) 額外空間的排序。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 小結與延伸閱讀 -->
+    <footer class="footer-box">
+      <div class="footer-misconception">
+        <strong>常見誤區提醒：</strong>堆積只保證「樹頂永遠是極值」，<strong>不是完全排序好的陣列</strong>，搜尋任意數值仍需 <span class="mono">O(n)</span>。
+      </div>
+
+      <div class="footer-next">
+        <span class="next-label">NEXT UP · 延伸閱讀</span>
+        <div class="next-pills">
+          <span class="next-pill">二元搜尋樹 BST</span>
+          <span class="next-pill">Dijkstra 最短路徑</span>
+        </div>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>

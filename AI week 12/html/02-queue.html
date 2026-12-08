@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>資料結構 #02：佇列（Queue）</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+
+    :root {
+      --bg-paper: #FFF9EB;
+      --bg-card: #FFFDF7;
+      --text-main: #594D43;
+      --text-sub: #8C7D70;
+      --line-taupe: #6E6155;
+      --border-soft: #E6DAC6;
+
+      /* Pastel Theme Palette */
+      --yellow-main: #FCD34D;
+      --yellow-soft: #FFF7D6;
+      --blue-main: #7EAEE6;
+      --blue-soft: #DCF0FA;
+      --coral-main: #F28B82;
+      --coral-soft: #FCE4E4;
+      --green-main: #8CC665;
+      --green-soft: #E6F4DF;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    body {
+      background-color: #EFE8D8;
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 24px 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      width: 794px;
+      height: 1123px;
+      background-color: var(--bg-paper);
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(126, 174, 230, 0.22) 0%, transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(252, 211, 77, 0.16) 0%, transparent 38%),
+        radial-gradient(circle at 16% 88%, rgba(242, 139, 130, 0.14) 0%, transparent 44%),
+        radial-gradient(circle at 85% 86%, rgba(140, 198, 101, 0.14) 0%, transparent 40%),
+        linear-gradient(180deg, #FFFDF7 0%, #FFF9EB 55%, #FFF6E0 100%);
+      padding: 34px 38px 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 12px 36px rgba(89, 77, 67, 0.12);
+    }
+
+    .page::before {
+      content: "";
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      border: 2px dashed rgba(110, 97, 85, 0.18);
+      border-radius: 22px;
+      pointer-events: none;
+    }
+
+    .paper-grain {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.055;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+      z-index: 10;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', 'Consolas', monospace;
+    }
+
+    /* 1. Header */
+    .header {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .series-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(180deg, #F8FCFF 0%, #D4ECFA 100%);
+      border: 2px solid rgba(110, 97, 85, 0.65);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 4px 14px;
+      border-radius: 999px;
+    }
+
+    .series-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--blue-main);
+      border: 1.5px solid var(--line-taupe);
+    }
+
+    .tag-fifo {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-soft);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .title {
+      font-size: 27px;
+      font-weight: 900;
+      line-height: 1.25;
+      color: var(--text-main);
+      letter-spacing: -0.01em;
+    }
+
+    .title span.accent {
+      background: linear-gradient(transparent 62%, #B8D9F6 62%);
+      padding: 0 3px;
+    }
+
+    .card, .definition-box, .app-item, .footer-box, .illu-placeholder {
+      position: relative;
+    }
+
+    .definition-box {
+      background-color: #F4FAFE;
+      border-radius: 16px;
+      padding: 11px 16px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .definition-box::before {
+      content: "";
+      position: absolute;
+      inset: -14px;
+      background: linear-gradient(180deg, #FAFDFF 0%, #D4ECFA 70%, #BBDDF6 100%);
+      filter: url(#watercolor-wash);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .definition-box > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .def-badge {
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #B5D7F7 0%, #7EAEE6 100%);
+      border: 1.8px solid rgba(110, 97, 85, 0.65);
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 10px;
+    }
+
+    /* Section Label */
+    .section-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+
+    .section-label .num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 8px;
+      background-color: #B8D9F6;
+      border: 1.8px solid var(--line-taupe);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .card {
+      background: linear-gradient(180deg, #FFFFFF 0%, #FFFBF2 100%);
+      border-radius: 18px;
+      padding: 14px 16px;
+    }
+
+    .card::after,
+    .definition-box::after,
+    .app-item::after,
+    .footer-box::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 2px solid rgba(110, 97, 85, 0.52);
+      border-radius: inherit;
+      filter: url(#pencil-edge);
+      pointer-events: none;
+    }
+
+    /* 2. Metaphor Row */
+    .metaphor-row {
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .metaphor-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .metaphor-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .pill-mini {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 8px;
+      border-radius: 999px;
+      border: 1.5px solid var(--line-taupe);
+      margin-top: 1px;
+    }
+
+    .pill-enq { background-color: var(--blue-soft); }
+    .pill-deq { background-color: var(--coral-soft); }
+    .pill-front { background-color: var(--green-soft); }
+
+    .metaphor-note {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1.5px dashed var(--border-soft);
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    /* PNG Illustration Placeholder (HTML stage: NO illustrations) */
+    .illu-placeholder {
+      background-color: var(--bg-card);
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 14px;
+      color: var(--text-sub);
+      gap: 6px;
+    }
+
+    .illu-placeholder::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 2px dashed rgba(175, 158, 136, 0.65);
+      border-radius: inherit;
+      filter: url(#pencil-edge);
+      pointer-events: none;
+    }
+
+    .illu-placeholder .ph-tag {
+      font-size: 11px;
+      font-weight: 700;
+      background-color: var(--blue-soft);
+      border: 1.5px solid #B5CBE0;
+      color: var(--text-sub);
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+
+    .illu-placeholder p {
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    /* 3. Core Ops + Trace SVG */
+    .core-row {
+      display: grid;
+      grid-template-columns: 1fr 1.18fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    table.ops-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 2px;
+    }
+
+    .ops-table th {
+      text-align: left;
+      font-size: 11.5px;
+      color: var(--text-sub);
+      border-bottom: 2px solid var(--border-soft);
+      padding: 4px 6px 6px;
+      font-weight: 700;
+    }
+
+    .ops-table td {
+      padding: 6.5px 6px;
+      border-bottom: 1px dashed var(--border-soft);
+      vertical-align: middle;
+    }
+
+    .ops-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .code-chip {
+      display: inline-block;
+      background-color: var(--blue-soft);
+      border: 1.5px solid var(--border-soft);
+      border-radius: 7px;
+      padding: 1px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .o-badge {
+      display: inline-block;
+      background-color: var(--green-soft);
+      border: 1.5px solid var(--line-taupe);
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .edge-box {
+      position: relative;
+      margin-top: 8px;
+      background-color: #FFF7F7;
+      border: 1.5px solid rgba(110, 97, 85, 0.4);
+      border-radius: 12px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      overflow: hidden;
+    }
+
+    .edge-box::before {
+      content: "";
+      position: absolute;
+      inset: -12px;
+      background: linear-gradient(180deg, #FFFDF9 0%, #FAD6D6 75%, #F7C2C2 100%);
+      filter: url(#watercolor-wash);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .edge-box > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .trace-svg-wrap {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .trace-caption {
+      font-size: 11.5px;
+      color: var(--text-sub);
+      margin-top: 4px;
+      text-align: center;
+    }
+
+    /* 4. Real-World Applications (2x2) */
+    .apps-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .app-item {
+      background: linear-gradient(180deg, #FFFFFF 0%, #FFF9EE 100%);
+      border-radius: 14px;
+      padding: 10px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .app-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .app-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1.5px solid var(--line-taupe);
+      flex-shrink: 0;
+    }
+
+    .app-desc {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-sub);
+    }
+
+    /* 5. Footer: Summary & Next Up */
+    .footer-box {
+      margin-top: auto;
+      background-color: #FFFDF7;
+      border-radius: 16px;
+      padding: 11px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .footer-box::before {
+      content: "";
+      position: absolute;
+      inset: -14px;
+      background: linear-gradient(180deg, #FFFDF9 0%, #FFF3C4 70%, #FCE69C 100%);
+      filter: url(#watercolor-wash);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .footer-box > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .footer-misconception {
+      font-size: 12px;
+      line-height: 1.45;
+      flex: 1.25;
+    }
+
+    .footer-next {
+      flex: 1;
+      background-color: var(--bg-card);
+      border: 1.8px solid var(--line-taupe);
+      border-radius: 12px;
+      padding: 7px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .next-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-sub);
+      letter-spacing: 0.05em;
+    }
+
+    .next-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .next-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      background-color: var(--blue-soft);
+      border: 1.5px solid var(--line-taupe);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    @media print {
+      body {
+        background: none;
+        padding: 0;
+      }
+      .page {
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute;" aria-hidden="true">
+    <defs>
+      <filter id="pencil-edge" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.0" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+        <feGaussianBlur in="displaced" stdDeviation="0.45" />
+      </filter>
+      <filter id="paper-noise" x="0%" y="0%" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" />
+        <feColorMatrix type="saturate" values="0" />
+      </filter>
+      <filter id="watercolor-wash" x="-15%" y="-15%" width="130%" height="130%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.065" numOctaves="3" seed="11" result="clouds" />
+        <feDisplacementMap in="SourceGraphic" in2="clouds" scale="14" xChannelSelector="R" yChannelSelector="G" result="dappled" />
+        <feGaussianBlur in="dappled" stdDeviation="2.6" />
+      </filter>
+      <filter id="watercolor-wash-sm" x="-15%" y="-15%" width="130%" height="130%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="3" seed="17" result="clouds" />
+        <feDisplacementMap in="SourceGraphic" in2="clouds" scale="7" xChannelSelector="R" yChannelSelector="G" result="dappled" />
+        <feGaussianBlur in="dappled" stdDeviation="1.6" />
+      </filter>
+    </defs>
+  </svg>
+
+  <main class="page">
+    <svg class="paper-grain" aria-hidden="true">
+      <rect width="100%" height="100%" filter="url(#paper-noise)" />
+    </svg>
+
+    <!-- 1. Header -->
+    <header class="header">
+      <div class="header-top">
+        <div class="series-pill">
+          <span class="series-dot"></span>
+          <span>DATA STRUCTURES · #02</span>
+        </div>
+        <div class="tag-fifo mono">FIFO · First In, First Out</div>
+      </div>
+
+      <h1 class="title">
+        <span class="accent">佇列（Queue）</span>：先來後到的排隊哲學
+      </h1>
+
+      <div class="definition-box">
+        <span class="def-badge">一句話定義</span>
+        <span>佇列是一種<strong>「先進先出（FIFO）」</strong>的線性資料結構——最先放進去的資料，會最先被拿出來。</span>
+      </div>
+    </header>
+
+    <!-- 2. 生活化比喻 + PNG 配圖預留區 -->
+    <section class="metaphor-row">
+      <div class="card">
+        <div class="section-label">
+          <span class="num">1</span>
+          <span>生活化比喻：手搖飲料店的排隊點餐</span>
+        </div>
+        <ul class="metaphor-list">
+          <li>
+            <span class="pill-mini pill-enq mono">Enqueue</span>
+            <span>新來的客人只能乖乖站到<strong>隊伍最後面（Rear）</strong>排隊。</span>
+          </li>
+          <li>
+            <span class="pill-mini pill-deq mono">Dequeue</span>
+            <span>店員叫號時，永遠是<strong>最前面（Front）</strong>那位先取餐離開。</span>
+          </li>
+          <li>
+            <span class="pill-mini pill-front mono">Front</span>
+            <span>探頭看看下一個輪到誰，但還沒請他離開隊伍。</span>
+          </li>
+        </ul>
+        <p class="metaphor-note">
+          大家都遵守秩序「不能插隊」，這就是佇列<strong>「後端進（Rear）、前端出（Front）」</strong>的核心規則。
+        </p>
+      </div>
+
+      <div class="illu-placeholder" aria-label="PNG 階段配圖預留區">
+        <span class="ph-tag">HTML 階段無插圖</span>
+        <p><strong>PNG 階段配圖預留區</strong><br />粉彩手搖飲料整齊排成一列<br />＋圓滾滾寶寶藍小鳥（小藍花飾品）</p>
+      </div>
+    </section>
+
+    <!-- 3. 核心運作表格 + Trace 幾何 SVG 流程圖 -->
+    <section class="core-row">
+      <div class="card">
+        <div class="section-label">
+          <span class="num">2</span>
+          <span>核心運作與複雜度</span>
+        </div>
+        <table class="ops-table">
+          <thead>
+            <tr>
+              <th>操作</th>
+              <th>說明</th>
+              <th style="text-align:center;">時間</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="code-chip mono">Enqueue(x)</span></td>
+              <td>從隊尾（Rear）加入元素</td>
+              <td style="text-align:center;"><span class="o-badge mono">O(1)</span></td>
+            </tr>
+            <tr>
+              <td><span class="code-chip mono">Dequeue()</span></td>
+              <td>從隊頭（Front）移出元素</td>
+              <td style="text-align:center;"><span class="o-badge mono">O(1)</span></td>
+            </tr>
+            <tr>
+              <td><span class="code-chip mono">Front()</span></td>
+              <td>查看隊頭元素但不移除</td>
+              <td style="text-align:center;"><span class="o-badge mono">O(1)</span></td>
+            </tr>
+            <tr>
+              <td><span class="code-chip mono">isEmpty()</span></td>
+              <td>檢查佇列是否為空</td>
+              <td style="text-align:center;"><span class="o-badge mono">O(1)</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="edge-box">
+          <div>
+            <strong>空間複雜度：</strong><span class="mono">O(n)</span><br />
+            <strong>邊界錯誤：</strong>已滿仍 Enqueue 為 <strong>Overflow</strong>；空佇列仍 Dequeue 為 <strong>Underflow</strong>。
+          </div>
+        </div>
+      </div>
+
+      <div class="card trace-svg-wrap">
+        <div class="section-label">
+          <span class="num">3</span>
+          <span>操作追蹤範例（Trace 幾何流程）</span>
+        </div>
+
+        <!-- 純幾何／線條 SVG：水平雙端開口通道與 Front/Rear 標示 -->
+        <svg viewBox="0 0 380 198" width="100%" height="198" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Queue Trace 幾何流程圖">
+          <defs>
+            <marker id="arrow-taupe" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 1 2 L 8 5 L 1 8" fill="none" stroke="#6E6155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </marker>
+            <linearGradient id="grad-blue" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#F5FAFE"/>
+              <stop offset="100%" stop-color="#CBE4F9"/>
+            </linearGradient>
+            <linearGradient id="grad-yellow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FFFDF7"/>
+              <stop offset="100%" stop-color="#FFEBA0"/>
+            </linearGradient>
+            <linearGradient id="grad-coral" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FFF7F7"/>
+              <stop offset="100%" stop-color="#FAD4D4"/>
+            </linearGradient>
+            <linearGradient id="grad-tube" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#F4FAFE"/>
+              <stop offset="100%" stop-color="#FFFDF9"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Sparkles & dots -->
+          <circle cx="360" cy="24" r="3" fill="#7EAEE6" opacity="0.55"/>
+          <circle cx="18" cy="176" r="2.5" fill="#FCD34D" opacity="0.65"/>
+          <path d="M 358 168 Q 358 174 364 174 Q 358 174 358 180 Q 358 174 352 174 Q 358 174 358 168 Z" fill="#7EAEE6" opacity="0.65"/>
+
+          <!-- Column Headers -->
+          <text x="58" y="14" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8C7D70" font-family="JetBrains Mono, monospace">← Front (出)</text>
+          <text x="318" y="14" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8C7D70" font-family="JetBrains Mono, monospace">Rear (進) ←</text>
+
+          <!-- Step 1: Enqueue(10) -->
+          <g transform="translate(10, 26)">
+            <g filter="url(#watercolor-wash-sm)">
+              <rect x="0" y="9" width="88" height="24" rx="12" fill="url(#grad-blue)"/>
+              <rect x="132" y="4" width="46" height="34" rx="10" fill="url(#grad-yellow)"/>
+            </g>
+            <g filter="url(#pencil-edge)">
+              <rect x="0" y="9" width="88" height="24" rx="12" fill="none" stroke="#6E6155" stroke-width="2"/>
+              <rect x="120" y="0" width="144" height="42" rx="6" fill="url(#grad-tube)" stroke="none"/>
+              <line x1="120" y1="0" x2="264" y2="0" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="120" y1="42" x2="264" y2="42" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round"/>
+              <rect x="132" y="4" width="46" height="34" rx="10" fill="none" stroke="#6E6155" stroke-width="2.5"/>
+              <line x1="298" y1="21" x2="270" y2="21" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round" marker-end="url(#arrow-taupe)"/>
+            </g>
+            <text x="44" y="25" text-anchor="middle" font-size="10.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">Enqueue(10)</text>
+            <text x="155" y="26" text-anchor="middle" font-size="13.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">10</text>
+            <text x="330" y="25" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8C7D70" font-family="JetBrains Mono, monospace">[10]</text>
+          </g>
+
+          <!-- Step 2: Enqueue(20) -->
+          <g transform="translate(10, 84)">
+            <g filter="url(#watercolor-wash-sm)">
+              <rect x="0" y="9" width="88" height="24" rx="12" fill="url(#grad-blue)"/>
+              <rect x="132" y="4" width="46" height="34" rx="10" fill="url(#grad-yellow)"/>
+              <rect x="190" y="4" width="46" height="34" rx="10" fill="url(#grad-blue)"/>
+            </g>
+            <g filter="url(#pencil-edge)">
+              <rect x="0" y="9" width="88" height="24" rx="12" fill="none" stroke="#6E6155" stroke-width="2"/>
+              <rect x="120" y="0" width="144" height="42" rx="6" fill="url(#grad-tube)" stroke="none"/>
+              <line x1="120" y1="0" x2="264" y2="0" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="120" y1="42" x2="264" y2="42" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round"/>
+              <rect x="132" y="4" width="46" height="34" rx="10" fill="none" stroke="#6E6155" stroke-width="2.5"/>
+              <rect x="190" y="4" width="46" height="34" rx="10" fill="none" stroke="#6E6155" stroke-width="2.5"/>
+              <line x1="298" y1="21" x2="270" y2="21" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round" marker-end="url(#arrow-taupe)"/>
+            </g>
+            <text x="44" y="25" text-anchor="middle" font-size="10.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">Enqueue(20)</text>
+            <text x="155" y="26" text-anchor="middle" font-size="13.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">10</text>
+            <text x="213" y="26" text-anchor="middle" font-size="13.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">20</text>
+            <text x="330" y="25" text-anchor="middle" font-size="10.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">Front→10</text>
+          </g>
+
+          <!-- Step 3: Dequeue() -> 10 -->
+          <g transform="translate(10, 142)">
+            <g filter="url(#watercolor-wash-sm)">
+              <rect x="0" y="9" width="88" height="24" rx="12" fill="url(#grad-coral)"/>
+              <rect x="96" y="7" width="34" height="28" rx="9" fill="url(#grad-coral)"/>
+              <rect x="172" y="4" width="46" height="34" rx="10" fill="url(#grad-blue)"/>
+            </g>
+            <g filter="url(#pencil-edge)">
+              <rect x="0" y="9" width="88" height="24" rx="12" fill="none" stroke="#6E6155" stroke-width="2"/>
+              <rect x="96" y="7" width="34" height="28" rx="9" fill="none" stroke="#6E6155" stroke-width="2" stroke-dasharray="4 3"/>
+              <line x1="158" y1="21" x2="134" y2="21" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round" marker-end="url(#arrow-taupe)"/>
+              <rect x="160" y="0" width="104" height="42" rx="6" fill="url(#grad-tube)" stroke="none"/>
+              <line x1="160" y1="0" x2="264" y2="0" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="160" y1="42" x2="264" y2="42" stroke="#6E6155" stroke-width="2.5" stroke-linecap="round"/>
+              <rect x="172" y="4" width="46" height="34" rx="10" fill="none" stroke="#6E6155" stroke-width="2.5"/>
+            </g>
+            <text x="44" y="25" text-anchor="middle" font-size="10.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">Dequeue()→10</text>
+            <text x="113" y="25" text-anchor="middle" font-size="12" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">10</text>
+            <text x="195" y="26" text-anchor="middle" font-size="13.5" font-weight="700" fill="#594D43" font-family="JetBrains Mono, monospace">20</text>
+            <text x="330" y="25" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8C7D70" font-family="JetBrains Mono, monospace">Front→20</text>
+          </g>
+        </svg>
+
+        <p class="trace-caption">
+          <span class="mono">Front()</span> 只看不拿；<span class="mono">Dequeue()</span> 會讓最前端元素正式離隊。
+        </p>
+      </div>
+    </section>
+
+    <!-- 4. 真實世界的 4 個經典應用 -->
+    <section>
+      <div class="section-label">
+        <span class="num">4</span>
+        <span>真實世界的 4 個經典應用</span>
+      </div>
+      <div class="apps-grid">
+        <div class="app-item">
+          <div class="app-title">
+            <span class="app-dot" style="background-color: var(--blue-main);"></span>
+            <span>印表機工作排程（Spooler）</span>
+          </div>
+          <p class="app-desc">多人同時送出列印任務時，依送件先後順序排隊印出，避免檔案互相錯亂。</p>
+        </div>
+
+        <div class="app-item">
+          <div class="app-title">
+            <span class="app-dot" style="background-color: var(--yellow-main);"></span>
+            <span>線上客服與叫號系統</span>
+          </div>
+          <p class="app-desc">來電或抽號碼牌的顧客依序進入等候佇列，先抽號的人最先獲得服務。</p>
+        </div>
+
+        <div class="app-item">
+          <div class="app-title">
+            <span class="app-dot" style="background-color: var(--coral-main);"></span>
+            <span>影音串流緩衝區（Buffer）</span>
+          </div>
+          <p class="app-desc">網路封包按順序進入緩衝區再依序播放，確保畫面與聲音流暢不跳針。</p>
+        </div>
+
+        <div class="app-item">
+          <div class="app-title">
+            <span class="app-dot" style="background-color: var(--green-main);"></span>
+            <span>廣度優先搜尋（BFS）</span>
+          </div>
+          <p class="app-desc">走訪圖或樹狀結構時，用佇列記錄待探索節點，實現由近而遠擴散。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 小結與延伸閱讀 -->
+    <footer class="footer-box">
+      <div class="footer-misconception">
+        <strong>常見誤區提醒：</strong>佇列只適合在頭尾兩端操作（<span class="mono">O(1)</span>），不適合隨機搜尋或讀取中間元素（複雜度為 <span class="mono">O(n)</span>）。
+      </div>
+
+      <div class="footer-next">
+        <span class="next-label">NEXT UP · 延伸閱讀</span>
+        <div class="next-pills">
+          <span class="next-pill">堆積 Heap / 優先佇列</span>
+          <span class="next-pill">廣度優先搜尋 BFS</span>
+        </div>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>
